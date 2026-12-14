@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { getText, cleanText, SourceError } from './util.mjs';
+import { getText, cleanText, SourceError, pool, toISO } from './util.mjs';
 import { embeddedJSON, extractProjects, extractHackathons } from './embedded.mjs';
 
 const handle = (s) => String(s || '').trim().replace(/^@/, '');
@@ -84,16 +84,98 @@ function finish(platform, username, profileUrl, html, blobs, linkFor) {
   };
 }
 
+// Devfolio pages carry their data as a React Query cache inside __NEXT_DATA__.
+function dfQueries(html) {
+  for (const b of embeddedJSON(html)) {
+    const q = b?.props?.pageProps?.dehydratedState?.queries;
+    if (Array.isArray(q)) return q;
+  }
+  return [];
+}
+const dfQuery = (qs, name) => qs.find((q) => Array.isArray(q.queryKey) && q.queryKey[0] === name)?.state?.data;
+
 export async function fetchDevfolio(username) {
   const profileUrl = `https://devfolio.co/@${encodeURIComponent(username)}`;
   const html = await getText(profileUrl);
-  let blobs = embeddedJSON(html);
-  try {
-    const projHtml = await getText(`${profileUrl}/projects`);
-    blobs = blobs.concat(embeddedJSON(projHtml));
-  } catch {}
-  if (!/<h1/i.test(html)) throw new SourceError('not_found', 'Profile not found');
-  return finish('devfolio', username, profileUrl, html, blobs, (o) => (o.slug ? `https://devfolio.co/projects/${o.slug}` : null));
+  const qs = dfQueries(html);
+  const user = dfQuery(qs, 'userPublicProfile')?.users?.[0];
+  if (!user) throw new SourceError('not_found', 'Profile not found');
+  const stats = dfQuery(qs, 'userDevfolioStats') || {};
+  const me = String(user.username || username).toLowerCase();
+  const name = cleanText([user.first_name, user.last_name].filter(Boolean).join(' ')) || username;
+  const slugs = [...new Set((user.public_profile_projects || []).map((x) => x?.project?.slug).filter(Boolean))].slice(0, 12);
+
+  const details = await pool(slugs, 4, async (slug) => {
+    try {
+      const d = dfQuery(dfQueries(await getText(`https://devfolio.co/projects/${encodeURIComponent(slug)}`)), 'publishedProject');
+      return d ? { slug, ...d } : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const hackMap = new Map();
+  const projects = [];
+  for (const d of details.filter(Boolean)) {
+    const h = d.hackathon;
+    const key = h?.slug ? `devfolio:${h.slug}` : null;
+    const prizes = (d.prizes || []).map((p) => cleanText(p?.name || p?.title || '')).filter(Boolean);
+    const won = (d.prizes || []).length > 0;
+    const date = toISO(d.createdAt) || null;
+    if (key) {
+      if (!hackMap.has(key))
+        hackMap.set(key, {
+          platform: 'devfolio',
+          key,
+          title: cleanText(h.name) || h.slug,
+          url: `https://${h.slug}.devfolio.co/`,
+          start: null,
+          end: date,
+          themes: [],
+          prizeUSD: 0,
+          participants: 0,
+          online: true,
+          submitted: true,
+          won: false,
+        });
+      if (won) hackMap.get(key).won = true;
+    }
+    projects.push({
+      platform: 'devfolio',
+      title: cleanText(d.name) || d.slug,
+      tagline: cleanText(d.tagline || ''),
+      url: `https://devfolio.co/projects/${d.slug}`,
+      tech: [...new Set((d.hashtags || []).map((t) => cleanText(t?.name || '').toLowerCase()).filter(Boolean))],
+      hackathon: key ? hackMap.get(key).title : null,
+      hackathonKey: key,
+      date,
+      won,
+      prizes,
+      teammates: (d.builders || [])
+        .filter((b) => String(b?.username || '').toLowerCase() !== me)
+        .map((b) => cleanText([b.firstName, b.lastName].filter(Boolean).join(' ')) || b.username)
+        .filter(Boolean),
+    });
+  }
+
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+  return {
+    platform: 'devfolio',
+    username,
+    profileUrl,
+    name,
+    avatar: user.profile_image || null,
+    allTime: {
+      hackathons: num(stats.hackathons_attended) ?? hackMap.size,
+      projects: num(stats.projects_built) ?? projects.length,
+      wins: num(stats.prizes_won) ?? projects.filter((p) => p.won).length,
+    },
+    skills: (user.skills || []).map((x) => x?.skill?.name).filter(Boolean),
+    hackathons: [...hackMap.values()],
+    projects,
+    // Devfolio only shows the projects a person picks for their profile, so the year can be incomplete.
+    partial: true,
+  };
 }
 
 export async function fetchLablab(username) {
