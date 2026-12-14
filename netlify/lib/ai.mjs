@@ -50,9 +50,12 @@ export async function writeStory(stats, name) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_BASE_URL && !process.env.NETLIFY_AI_GATEWAY_KEY) {
     return { error: 'ai_unavailable' };
   }
-  const client = process.env.ANTHROPIC_API_KEY
-    ? new Anthropic()
-    : new Anthropic({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY, baseURL: `${process.env.NETLIFY_AI_GATEWAY_URL}/anthropic` });
+  // AI Gateway injects ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL, so the SDK needs no arguments.
+  // NETLIFY_AI_GATEWAY_KEY/URL are the gateway's own always-present pair, used if the first pair is missing.
+  const client =
+    process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_BASE_URL
+      ? new Anthropic()
+      : new Anthropic({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY || process.env.ANTHROPIC_API_KEY, baseURL: process.env.NETLIFY_AI_GATEWAY_URL || process.env.ANTHROPIC_BASE_URL });
   const user = `Facts (JSON):\n${JSON.stringify(brief(stats, name))}\n\nReturn exactly this JSON shape:\n${SHAPE}\nGenres: 2-4 entries summing to 100, inferred from project taglines, hackathon names and themes.`;
   let lastErr;
   const started = Date.now();
