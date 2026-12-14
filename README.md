@@ -1,41 +1,50 @@
 # Hack Unwrapped
 
-**Your year in hackathons, unwrapped.** Drop your Devpost, Devfolio, lablab.ai or DoraHacks profile and get a swipeable story of your hackathon year: how many you joined versus how many you actually shipped, your wins, the prize pools you chased, your busiest month, your stack, your squad, and an AI-written hacker personality with a gentle roast. Then share it as an image or a link.
+**Your year in hackathons, unwrapped.** Point it at your Devpost or Devfolio profile and get a swipeable, Spotify-Wrapped-style story of your hackathon year: how many you joined versus how many you actually shipped, your wins, your busiest month, your stack, your squad, and an AI-written hacker personality with a gentle roast. It plays with its own soundtrack and animations, and ends on a card you can share as an image or a link.
 
-Built for **Netlify Unwrapped**, Track 2 (work tools or year in review), theme: **Year in review**.
+Live: https://hack-unwrapped.netlify.app
+
+Built for **Netlify Unwrapped**, Track 2, theme: **Year in review**.
 
 ## Real data, not a form
 
-Every number comes from public profile pages, read at request time by Netlify Functions:
+You never type your stats. Every number comes from public profile pages, and if a platform can't be read, the app says so instead of guessing.
 
-| Platform | What we read |
+| Platform | How it's read |
 | --- | --- |
-| Devpost | Profile, hackathons tab, every project page (built-with tags, which hackathon, winner labels), plus Devpost's public hackathon search for dates, themes, prize pools and registrant counts |
-| Devfolio | Public profile and projects tab (embedded page data) |
-| lablab.ai | Public profile (embedded page data) |
-| DoraHacks | Public hacker page (beta) |
-| MLH | MLH has no public hacker profiles, so we read MLH's public season event lists and tag which of your hackathons were MLH events |
+| Devfolio | Netlify Functions read the public profile (name, skills, all-time stats), the same public project list the profile's Projects tab shows, and each project page (hackathon, date, tech tags, prizes won, teammates) |
+| Devpost | Devpost turns away servers, so a one-click bookmark runs in the visitor's own browser on their Devpost profile, reads the public profile, hackathons and project pages, and hands them to the app. Functions then parse them and look up hackathon dates through Devpost's public hackathon search |
+| MLH | MLH has no public hacker profiles, so we read MLH's public season event list and tag which of your hackathons were MLH events |
+| lablab.ai | Not read: lablab became Starfield Labs and old profiles were not carried over |
+| DoraHacks | Not read: it turns away automated readers, and we don't work around that |
 
-The same hackathon listed on two platforms is counted once. If a platform can't be read, the app says so instead of guessing.
+The server identifies itself honestly (`HackUnwrapped/1.0`). Sites that turn automated readers away are reported as unavailable, never bypassed. The same hackathon listed on two platforms is counted once.
 
-## How Netlify primitives power it
+## How Netlify powers it
 
-- **Netlify AI Gateway** (core feature): after the numbers are counted, a function calls Claude through AI Gateway with the Anthropic SDK and no API key. The model gets only the computed stats and project taglines, and writes the year headline, the archetype explanation, the hacker personality, superpower and kryptonite, a roast, AI-inferred build genres, and a prophecy for next year. It is told never to invent facts.
-- **Netlify Functions** with streamed NDJSON responses, so the loading screen shows each platform finishing live.
-- **Netlify Blobs**: each wrap is saved under a short id so `/w/<id>` replays the story for anyone, and profile reads are cached for 3 hours.
+- **Netlify AI Gateway** (core feature): after the numbers are counted, a function calls Claude through AI Gateway with the Anthropic SDK and no API key of our own. The model gets only the computed stats and project taglines, and writes the year headline, the archetype explanation, the hacker personality, superpower and kryptonite, a roast, build genres, and a prophecy for next year. It is told never to invent facts, and the app falls back to plain numbers if the AI doesn't answer.
+- **Netlify Blobs**: each wrap is saved under a short id so `/w/<id>` replays the whole story for anyone, and profile reads are cached for 3 hours.
+- **Netlify Functions** stream NDJSON, so the loading screen shows each platform finishing live.
+
+## The experience
+
+- Full-screen story slides with tap, swipe and hold-to-pause, clip-path transitions, floating shapes and confetti on wins.
+- An original upbeat soundtrack synthesized in the browser with Web Audio (no audio files), with a mute button that remembers your choice. Motion respects `prefers-reduced-motion`.
+- A summary card drawn on canvas for download or the native share sheet.
 
 ## Run it
 
 ```bash
 npm install
 npx netlify dev
+npm test
 ```
 
 AI Gateway activates after the site's first production deploy.
 
 ## Privacy
 
-Only public profile pages are read. A wrap is stored so its share link works. Not affiliated with Devpost, Devfolio, lablab.ai, DoraHacks or MLH.
+Only public pages are read. A wrap is stored so its share link works; nothing else is kept. Not affiliated with Devpost, Devfolio, lablab.ai, DoraHacks or MLH.
 
 ## License
 
