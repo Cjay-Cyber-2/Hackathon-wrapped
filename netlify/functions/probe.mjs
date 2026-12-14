@@ -46,6 +46,17 @@ export default async (req) => {
   const platform = url.searchParams.get('platform');
   const user = PLATFORMS[platform]?.parse(url.searchParams.get('user') || '');
   if (!user) return Response.json({ error: 'platform and user required' }, { status: 400 });
+  if (url.searchParams.get('mode') === 'dump') {
+    const trim = (v, d = 0) =>
+      Array.isArray(v) ? v.slice(0, 2).map((x) => trim(x, d + 1)).concat(v.length > 2 ? [`…${v.length}`] : [])
+      : v && typeof v === 'object' ? (d > 9 ? '{…}' : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trim(x, d + 1)])))
+      : typeof v === 'string' ? v.slice(0, 70) : v;
+    const out = [];
+    for (const u of URLS[platform](encodeURIComponent(user))) {
+      try { out.push({ u, data: trim(embeddedJSON(await getText(u))[0]?.props?.pageProps) }); } catch (e) { out.push({ u, error: e.message }); }
+    }
+    return Response.json(out);
+  }
   if (url.searchParams.get('mode') === 'read') return Response.json(await readSource(platform, user));
   const out = [];
   for (const u of URLS[platform](encodeURIComponent(user))) {
