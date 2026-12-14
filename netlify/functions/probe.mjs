@@ -53,7 +53,7 @@ export default async (req) => {
       : typeof v === 'string' ? v.slice(0, 70) : v;
     const out = [];
     for (const u of URLS[platform](encodeURIComponent(user))) {
-      try { out.push({ u, data: trim(embeddedJSON(await getText(u))[0]?.props?.pageProps) }); } catch (e) { out.push({ u, error: e.message }); }
+      try { const pp = embeddedJSON(await getText(u))[0]?.props?.pageProps; const q = url.searchParams.get('q'); out.push({ u, keys: pp?.dehydratedState?.queries?.map((x) => x.queryKey), data: q == null ? trim(pp) : trim(pp?.dehydratedState?.queries?.[Number(q)]?.state?.data, -4) }); } catch (e) { out.push({ u, error: e.message }); }
     }
     return Response.json(out);
   }
