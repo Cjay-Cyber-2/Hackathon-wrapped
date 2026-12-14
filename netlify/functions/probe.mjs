@@ -46,6 +46,22 @@ export default async (req) => {
   const platform = url.searchParams.get('platform');
   const user = PLATFORMS[platform]?.parse(url.searchParams.get('user') || '');
   if (!user) return Response.json({ error: 'platform and user required' }, { status: 400 });
+  if (url.searchParams.get('mode') === 'js') {
+    // List the page's scripts and pull API-looking strings out of them.
+    const page = url.searchParams.get('u');
+    const html = await getText(page);
+    const srcs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => new URL(m[1], page).href);
+    const re = new RegExp(url.searchParams.get('re') || 'api[^"\'`\\s]{0,80}', 'g');
+    const hits = {};
+    for (const s of srcs) {
+      try {
+        const js = await getText(s);
+        const found = [...new Set([...js.matchAll(re)].map((m) => js.slice(Math.max(0, m.index - 60), m.index + 140)))].slice(0, 25);
+        if (found.length) hits[s.split('/').pop()] = found;
+      } catch (e) { hits[s] = 'err ' + e.message; }
+    }
+    return Response.json({ n: srcs.length, hits });
+  }
   if (url.searchParams.get('mode') === 'dump') {
     const trim = (v, d = 0) =>
       Array.isArray(v) ? v.slice(0, 2).map((x) => trim(x, d + 1)).concat(v.length > 2 ? [`…${v.length}`] : [])
