@@ -1,6 +1,6 @@
 // Shared helpers for reading public profile pages.
-export const UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 HackUnwrapped/1.0';
+// An honest bot user agent. Sites that turn automated readers away are reported as unavailable, never worked around.
+export const UA = 'HackUnwrapped/1.0 (+https://hack-unwrapped.netlify.app)';
 
 export class SourceError extends Error {
   constructor(code, message) {
