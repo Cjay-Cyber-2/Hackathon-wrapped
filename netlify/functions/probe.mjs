@@ -42,6 +42,20 @@ async function raw(list) {
 
 export default async (req) => {
   const url = new URL(req.url);
+  if (url.searchParams.get('mode') === 'ai') {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    const client = new Anthropic();
+    const env = { key: !!process.env.ANTHROPIC_API_KEY, base: process.env.ANTHROPIC_BASE_URL || null, gw: process.env.NETLIFY_AI_GATEWAY_URL || null };
+    const out = [];
+    for (const model of url.searchParams.getAll('m')) {
+      const t = Date.now();
+      try {
+        const r = await client.messages.create({ model, max_tokens: 20, messages: [{ role: 'user', content: 'Say hi' }] }, { timeout: 20000, maxRetries: 0 });
+        out.push({ model, ok: true, ms: Date.now() - t, text: r.content?.[0]?.text });
+      } catch (e) { out.push({ model, ok: false, ms: Date.now() - t, err: String(e.message).slice(0, 200) }); }
+    }
+    return Response.json({ env, out });
+  }
   if (url.searchParams.get('mode') === 'raw') return Response.json(await raw(url.searchParams.getAll('u')));
   const platform = url.searchParams.get('platform');
   const user = PLATFORMS[platform]?.parse(url.searchParams.get('user') || '');
