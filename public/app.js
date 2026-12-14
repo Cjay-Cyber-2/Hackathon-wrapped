@@ -1,4 +1,5 @@
 // Hack Unwrapped front end: form → streamed wrap → story → shareable summary.
+import { soundtrack } from './music.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,6 +53,7 @@ $$('#form input').forEach((inp) =>
 );
 
 $('#form').addEventListener('submit', (e) => {
+  soundtrack.init();
   e.preventDefault();
   const body = { year: state.year };
   for (const k of Object.keys(PLATFORM_LABEL)) {
@@ -174,7 +176,7 @@ async function openShared(id, autoplay = false) {
     $('#shared-play').style.display = 'none';
   }
 }
-$('#shared-play').addEventListener('click', () => playStory());
+$('#shared-play').addEventListener('click', () => (soundtrack.init(), playStory()));
 
 /* ---------------- Story ---------------- */
 function slidesFor(w) {
@@ -225,6 +227,7 @@ function slidesFor(w) {
     const items = s.prizes.slice(0, 4).map((p) => `<li><span class="n">🏆</span><span>${esc(p.project)}${p.prizes[0] ? ` <small style="opacity:.75">· ${esc(p.prizes[0])}</small>` : ''}</span></li>`).join('');
     out.push({
       theme: 't-sun',
+      burst: true,
       html: `<p class="s-kicker">Podium check</p><p class="s-big" data-count="${s.winsCount}">0</p><p class="s-text">hackathon${s.winsCount === 1 ? '' : 's'} where you took a prize.</p><ul class="s-list">${items}</ul>`,
     });
   } else if (s.joined > 0) {
@@ -307,26 +310,76 @@ function slidesFor(w) {
   return out;
 }
 
+// Floating shapes behind each slide, varied by slide so no two look the same.
+function decor(i) {
+  const shapes = ['blob', 'ring', 'pill', 'star', 'dot'];
+  let out = '';
+  for (let k = 0; k < 4; k++) {
+    const sh = shapes[(i * 3 + k) % shapes.length];
+    const x = (i * 37 + k * 29) % 100, y = (i * 53 + k * 41) % 100;
+    const size = 60 + ((i * 17 + k * 23) % 140);
+    out += `<i class="sh ${sh}" style="left:${x}%;top:${y}%;--s:${size}px;--d:${6 + ((i + k) % 5)}s;--r:${(i * 45 + k * 70) % 360}deg"></i>`;
+  }
+  return `<div class="decor" aria-hidden="true">${out}</div>`;
+}
+
+function confetti(el) {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.setAttribute('aria-hidden', 'true');
+  const cols = ['#7cf5d6', '#8b7bff', '#ff6fb1', '#fff', '#ffb443'];
+  for (let k = 0; k < 46; k++) {
+    const c = document.createElement('i');
+    c.style.cssText = `left:${Math.random() * 100}%;background:${cols[k % cols.length]};--x:${(Math.random() - 0.5) * 200}px;--t:${1.6 + Math.random() * 1.6}s;--dl:${Math.random() * 0.4}s;--rot:${Math.random() * 720}deg`;
+    box.appendChild(c);
+  }
+  el.appendChild(box);
+  setTimeout(() => box.remove(), 4000);
+}
+
+function syncMute() {
+  const b = $('#mute-btn');
+  b.textContent = soundtrack.muted ? '🔇' : '🔊';
+  b.setAttribute('aria-label', soundtrack.muted ? 'Turn music on' : 'Mute music');
+  b.setAttribute('aria-pressed', String(soundtrack.muted));
+}
+$('#mute-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  soundtrack.setMuted(!soundtrack.muted);
+  if (!soundtrack.muted) soundtrack.start();
+  syncMute();
+});
+
 const story = { idx: 0, timer: null, start: 0, elapsed: 0, paused: false, dur: 6500, slides: [] };
 
 function playStory() {
   const w = state.wrap;
   story.slides = slidesFor(w);
-  $('#slides').innerHTML = story.slides.map((sl, i) => `<article class="slide ${sl.theme}" data-i="${i}" role="group" aria-label="Slide ${i + 1} of ${story.slides.length}">${sl.html}</article>`).join('');
+  $('#slides').innerHTML = story.slides
+    .map((sl, i) => `<article class="slide ${sl.theme}${sl.burst ? ' burst' : ''}" data-i="${i}" role="group" aria-label="Slide ${i + 1} of ${story.slides.length}">${decor(i)}<div class="slide-in">${sl.html}</div></article>`)
+    .join('');
   $('#bars').innerHTML = story.slides.map(() => '<div class="bar"><i></i></div>').join('');
   show('story');
+  syncMute();
+  soundtrack.start();
   goto(0);
 }
 
 function goto(i) {
   if (i < 0) i = 0;
   if (i >= story.slides.length) return endStory();
+  const prev = story.idx;
   story.idx = i;
-  $$('.slide').forEach((el, j) => el.classList.toggle('on', j === i));
+  $$('.slide').forEach((el, j) => {
+    el.classList.toggle('on', j === i);
+    el.classList.toggle('back', j === i && i < prev);
+  });
+  if (i !== prev || i === 0) soundtrack.whoosh();
+  soundtrack.energy = i === 0 ? 0 : 1;
   $$('.bar i').forEach((b, j) => (b.style.width = j < i ? '100%' : '0%'));
   const el = $$('.slide')[i];
   // replay entrance animations
-  [...el.children].forEach((c) => {
+  [el, ...$('.slide-in', el).children, ...$$('.decor > *', el)].forEach((c) => {
     c.style.animation = 'none';
     void c.offsetWidth;
     c.style.animation = '';
@@ -336,6 +389,7 @@ function goto(i) {
     c.style.strokeDashoffset = c.getAttribute('stroke-dasharray');
     requestAnimationFrame(() => requestAnimationFrame(() => (c.style.strokeDashoffset = c.dataset.offset)));
   });
+  if (el.classList.contains('burst')) (confetti(el), setTimeout(() => soundtrack.sparkle(), 350));
   const btn = $('#to-summary', el);
   if (btn) btn.onclick = (e) => (e.stopPropagation(), endStory());
   story.elapsed = 0;
@@ -381,6 +435,7 @@ function countUp(el) {
 
 function endStory() {
   cancelAnimationFrame(story.timer);
+  soundtrack.stop();
   renderSummary();
   show('summary');
 }
@@ -413,7 +468,11 @@ function endStory() {
     if (e.key === 'Escape') endStory();
   });
   $('#story-close').addEventListener('click', endStory);
-  document.addEventListener('visibilitychange', () => pause(document.hidden));
+  document.addEventListener('visibilitychange', () => {
+    pause(document.hidden);
+    if (!$('#story').classList.contains('active')) return;
+    document.hidden ? soundtrack.stop() : soundtrack.start();
+  });
 })();
 
 /* ---------------- Summary + share card ---------------- */
@@ -586,7 +645,7 @@ $('#share-btn').addEventListener('click', async () => {
     toast('Copied text and link');
   } catch {}
 });
-$('#replay').addEventListener('click', playStory);
+$('#replay').addEventListener('click', () => (soundtrack.init(), playStory()));
 
 /* ---------------- Boot ---------------- */
 function boot() {
