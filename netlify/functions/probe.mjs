@@ -24,9 +24,9 @@ const AGENTS = {
   bot: 'HackUnwrapped/1.0 (+https://hack-unwrapped.netlify.app)',
 };
 
-async function raw() {
+async function raw(list) {
   const out = [];
-  for (const u of RAW) {
+  for (const u of list.length ? list : RAW) {
     for (const [name, ua] of Object.entries(AGENTS)) {
       try {
         const r = await fetch(u, { headers: { 'User-Agent': ua, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
@@ -42,7 +42,7 @@ async function raw() {
 
 export default async (req) => {
   const url = new URL(req.url);
-  if (url.searchParams.get('mode') === 'raw') return Response.json(await raw());
+  if (url.searchParams.get('mode') === 'raw') return Response.json(await raw(url.searchParams.getAll('u')));
   const platform = url.searchParams.get('platform');
   const user = PLATFORMS[platform]?.parse(url.searchParams.get('user') || '');
   if (!user) return Response.json({ error: 'platform and user required' }, { status: 400 });
