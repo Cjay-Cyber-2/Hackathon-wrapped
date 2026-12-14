@@ -31,6 +31,7 @@ Rules:
 - Use ONLY the facts given. Never invent hackathons, projects, prizes, numbers or teammates.
 - Be warm, witty and specific. Light teasing is welcome, cruelty is not. No profanity. Nothing about looks, identity, health or money troubles.
 - If they joined few hackathons or none, be encouraging and funny about it.
+- Speak to them as "you". When you need a third person, use their first name or "they". Never guess he or she.
 - Keep every field short. Reply with JSON only, no markdown.`;
 
 const SHAPE = `{
