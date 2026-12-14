@@ -10,8 +10,39 @@ const URLS = {
   devpost: (u) => [`https://devpost.com/${u}`],
 };
 
+const RAW = [
+  'https://devpost.com/chijiokejoseph2022',
+  'https://devpost.com/api/hackathons?search=hack',
+  'https://devpost.com/software/search?query=ai',
+  'https://devfolio.co/@dhananjaypai08',
+  'https://lablab.ai/u/@robie',
+  'https://dorahacks.io/hacker/test',
+  'https://mlh.io/seasons/2026/events',
+];
+const AGENTS = {
+  chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  bot: 'HackUnwrapped/1.0 (+https://hack-unwrapped.netlify.app)',
+};
+
+async function raw() {
+  const out = [];
+  for (const u of RAW) {
+    for (const [name, ua] of Object.entries(AGENTS)) {
+      try {
+        const r = await fetch(u, { headers: { 'User-Agent': ua, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
+        const t = await r.text();
+        out.push({ u, ua: name, status: r.status, server: r.headers.get('server'), cf: !!r.headers.get('cf-ray'), len: t.length, title: (t.match(/<title[^>]*>([^<]*)/i) || [])[1]?.slice(0, 80) });
+      } catch (e) {
+        out.push({ u, ua: name, error: e.message });
+      }
+    }
+  }
+  return out;
+}
+
 export default async (req) => {
   const url = new URL(req.url);
+  if (url.searchParams.get('mode') === 'raw') return Response.json(await raw());
   const platform = url.searchParams.get('platform');
   const user = PLATFORMS[platform]?.parse(url.searchParams.get('user') || '');
   if (!user) return Response.json({ error: 'platform and user required' }, { status: 400 });
