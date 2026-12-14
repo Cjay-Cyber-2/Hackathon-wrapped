@@ -727,10 +727,10 @@ async function drawCard(w) {
   }
   ctx.fillStyle = '#7d7899';
   ctx.font = '500 26px Inter, sans-serif';
-  ctx.fillText(`${location.host}${w.id ? '/w/' + w.id : ''}`, P, H - 64);
-  ctx.textAlign = 'right';
-  ctx.fillText('Read from real profiles · AI by Netlify AI Gateway', W - P, H - 64);
-  ctx.textAlign = 'left';
+  ctx.fillText(ai?.model ? 'Read from real profiles · words by AI via Netlify AI Gateway' : 'Read from real public profiles', P, H - 104);
+  ctx.fillStyle = '#c9c4e6';
+  ctx.font = '600 28px Inter, sans-serif';
+  ctx.fillText(`${location.host}${w.id ? '/w/' + w.id : ''}`, P, H - 62);
 }
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();

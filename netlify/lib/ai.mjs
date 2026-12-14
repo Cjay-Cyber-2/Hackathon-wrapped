@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
+// Tried in order; a second pass covers short gateway hiccups (for example during a deploy).
+const MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5-5'];
 
 function brief(stats, name) {
   return {
@@ -54,17 +55,21 @@ export async function writeStory(stats, name) {
     : new Anthropic({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY, baseURL: `${process.env.NETLIFY_AI_GATEWAY_URL}/anthropic` });
   const user = `Facts (JSON):\n${JSON.stringify(brief(stats, name))}\n\nReturn exactly this JSON shape:\n${SHAPE}\nGenres: 2-4 entries summing to 100, inferred from project taglines, hackathon names and themes.`;
   let lastErr;
+  const started = Date.now();
   for (const model of MODELS) {
     try {
       const msg = await client.messages.create(
         { model, max_tokens: 900, system: SYSTEM, messages: [{ role: 'user', content: user }] },
-        { timeout: 25000, maxRetries: 0 }
+        { timeout: 18000, maxRetries: 0 }
       );
       const text = msg.content.map((c) => c.text || '').join('');
       const json = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
       return { ...json, model };
     } catch (e) {
       lastErr = e;
+      console.warn(`[ai] ${model} failed: ${String(e?.message || e).slice(0, 160)}`);
+      if (Date.now() - started > 40000) break;
+      await new Promise((r) => setTimeout(r, 600));
     }
   }
   return { error: 'ai_failed', detail: String(lastErr?.message || lastErr).slice(0, 200) };
