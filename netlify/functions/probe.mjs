@@ -31,7 +31,7 @@ async function raw(list) {
       try {
         const r = await fetch(u, { headers: { 'User-Agent': ua, Accept: 'text/html,application/json;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
         const t = await r.text();
-        out.push({ u, ua: name, status: r.status, server: r.headers.get('server'), cf: !!r.headers.get('cf-ray'), len: t.length, title: (t.match(/<title[^>]*>([^<]*)/i) || [])[1]?.slice(0, 80) });
+        out.push({ u, ua: name, status: r.status, server: r.headers.get('server'), cf: !!r.headers.get('cf-ray'), len: t.length, title: (t.match(/<title[^>]*>([^<]*)/i) || [])[1]?.slice(0, 80), body: t.length < 2000 ? t : t.slice(0, 300) });
       } catch (e) {
         out.push({ u, ua: name, error: e.message });
       }
