@@ -22,7 +22,7 @@ The server identifies itself honestly (`HackUnwrapped/1.0`). Sites that turn aut
 
 ## How Netlify powers it
 
-- **Netlify AI Gateway** (core feature): after the numbers are counted, a function calls Claude through AI Gateway with the Anthropic SDK and no API key of our own. The model gets only the computed stats and project taglines, and writes the year headline, the archetype explanation, the hacker personality, superpower and kryptonite, a roast, build genres, and a prophecy for next year. It is told never to invent facts, and the app falls back to plain numbers if the AI doesn't answer.
+- **Netlify AI Gateway** (core feature): after the numbers are counted, a function calls Claude through AI Gateway with the Anthropic SDK and no API key of our own. The model gets only the computed stats and project taglines, and writes the year headline, the archetype explanation, the hacker personality, superpower and kryptonite, a roast, build genres, and a prophecy for next year. It is told never to invent facts, and the app falls back to plain numbers if the AI doesn't answer. It uses Claude Haiku, caches each story in Netlify Blobs so a replayed profile costs nothing, and stops calling the model past a fixed budget, so the free site stays up all year.
 - **Netlify Blobs**: each wrap is saved under a short id so `/w/<id>` replays the whole story for anyone, and profile reads are cached for 3 hours.
 - **Netlify Functions** stream NDJSON, so the loading screen shows each platform finishing live.
 

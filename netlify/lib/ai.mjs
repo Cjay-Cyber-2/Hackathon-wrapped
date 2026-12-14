@@ -1,7 +1,12 @@
+import { getStore } from '@netlify/blobs';
+import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 
 // Tried in order; a second pass covers short gateway hiccups (for example during a deploy).
-const MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-haiku-4-5', 'claude-sonnet-5-5'];
+// Haiku first: it writes a good story at a small cost, so the free credits last through the year.
+const MODELS = ['claude-haiku-5-5', 'claude-haiku-4-5'];
+// A hard cap on AI calls keeps the site within its free credits. Past it, wraps still work without AI words.
+const AI_CALL_CAP = 90;
 
 function brief(stats, name) {
   return {
@@ -47,6 +52,15 @@ const SHAPE = `{
  "next_challenge": "one concrete, kind goal for next year"
 }`;
 
+
+function aiStore() {
+  try {
+    return getStore({ name: 'ai', consistency: 'strong' });
+  } catch {
+    return null;
+  }
+}
+
 export async function writeStory(stats, name) {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_BASE_URL && !process.env.NETLIFY_AI_GATEWAY_KEY) {
     return { error: 'ai_unavailable' };
@@ -57,7 +71,21 @@ export async function writeStory(stats, name) {
     process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_BASE_URL
       ? new Anthropic()
       : new Anthropic({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY || process.env.ANTHROPIC_API_KEY, baseURL: process.env.NETLIFY_AI_GATEWAY_URL || process.env.ANTHROPIC_BASE_URL });
-  const user = `Facts (JSON):\n${JSON.stringify(brief(stats, name))}\n\nReturn exactly this JSON shape:\n${SHAPE}\nGenres: 2-4 entries summing to 100, inferred from project taglines, hackathon names and themes.`;
+  const facts = JSON.stringify(brief(stats, name));
+  const db = aiStore();
+  const cacheKey = 'story/' + createHash('sha256').update(facts).digest('hex').slice(0, 32);
+  if (db) {
+    try {
+      const hit = await db.get(cacheKey, { type: 'json' });
+      if (hit) return hit;
+      const used = Number((await db.get('calls')) || 0);
+      if (used >= AI_CALL_CAP) return { error: 'ai_budget' };
+      await db.set('calls', String(used + 1));
+    } catch (e) {
+      console.warn(`[ai] budget store: ${String(e?.message || e).slice(0, 120)}`);
+    }
+  }
+  const user = `Facts (JSON):\n${facts}\n\nReturn exactly this JSON shape:\n${SHAPE}\nGenres: 2-4 entries summing to 100, inferred from project taglines, hackathon names and themes.`;
   let lastErr;
   const started = Date.now();
   for (const model of MODELS) {
@@ -68,7 +96,9 @@ export async function writeStory(stats, name) {
       );
       const text = msg.content.map((c) => c.text || '').join('');
       const json = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-      return { ...json, model };
+      const out = { ...json, model };
+      if (db) await db.setJSON(cacheKey, out).catch(() => {});
+      return out;
     } catch (e) {
       lastErr = e;
       console.warn(`[ai] ${model} failed: ${String(e?.message || e).slice(0, 160)}`);
