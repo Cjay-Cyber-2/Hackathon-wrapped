@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hack Unwrapped · Your year in hackathons</title>
+  <meta name="description" content="Your year in hackathons, unwrapped. Read straight from your public Devpost, Devfolio, lablab.ai and DoraHacks profiles, with an AI-written hacker personality and a gentle roast." />
+  <meta property="og:title" content="Hack Unwrapped · Your year in hackathons" />
+  <meta property="og:description" content="Joined vs shipped, wins, busiest month, favourite stack, and an AI roast. Read from your real hackathon profiles." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0b0a12" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <!-- Landing -->
+  <main id="landing" class="screen active">
+    <header class="top">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Hack Unwrapped</a>
+      <span class="pill">2026 edition</span>
+    </header>
+
+    <section class="hero">
+      <p class="kicker">Your year in hackathons</p>
+      <h1>Every hackathon you joined.<br /><span class="grad">Every one you actually shipped.</span></h1>
+      <p class="lede">Drop your hackathon profiles. We read your public pages on each platform, count what really happened, and let AI write your hacker personality and a gentle roast.</p>
+    </section>
+
+    <form id="form" class="card form" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="devpost"><span class="dot dp"></span>Devpost</label>
+        <input id="devpost" name="devpost" placeholder="username or devpost.com/you" inputmode="url" />
+      </div>
+      <div class="field">
+        <label for="devfolio"><span class="dot df"></span>Devfolio</label>
+        <input id="devfolio" name="devfolio" placeholder="username or devfolio.co/@you" inputmode="url" />
+      </div>
+      <div class="field">
+        <label for="lablab"><span class="dot ll"></span>lablab.ai</label>
+        <input id="lablab" name="lablab" placeholder="username or lablab.ai/u/@you" inputmode="url" />
+      </div>
+      <div class="field">
+        <label for="dorahacks"><span class="dot dh"></span>DoraHacks <em>beta</em></label>
+        <input id="dorahacks" name="dorahacks" placeholder="username or dorahacks.io/hacker/you" inputmode="url" />
+      </div>
+      <p class="hint"><strong>MLH?</strong> MLH has no public hacker profiles, so we check MLH's public event list and tag the MLH events you entered through the platforms above.</p>
+      <div class="row">
+        <div class="seg" role="radiogroup" aria-label="Year">
+          <button type="button" class="seg-btn active" data-year="2026" role="radio" aria-checked="true">2026</button>
+          <button type="button" class="seg-btn" data-year="2025" role="radio" aria-checked="false">2025</button>
+        </div>
+        <button class="btn primary" type="submit" id="go">Unwrap my year <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="error" id="form-error" role="alert"></p>
+    </form>
+
+    <section class="examples">
+      <p>No hackathon profile? Watch someone else's year:</p>
+      <div id="example-chips" class="chips"></div>
+    </section>
+
+    <section class="how">
+      <div class="how-item"><span>1</span><p><strong>Real data only.</strong> Numbers come from your public profile pages, never from a form you fill in.</p></div>
+      <div class="how-item"><span>2</span><p><strong>Across platforms.</strong> The same hackathon listed on two sites is counted once.</p></div>
+      <div class="how-item"><span>3</span><p><strong>AI with receipts.</strong> The personality and roast are written by AI through Netlify AI Gateway, from your stats and nothing else.</p></div>
+    </section>
+
+    <footer class="foot">
+      <p>We read public profile pages only. Your wrap is saved so its share link works; nothing else about you is stored. Not affiliated with Devpost, Devfolio, lablab.ai, DoraHacks or MLH.</p>
+      <p>Built for Netlify Unwrapped · Netlify AI Gateway + Netlify Blobs</p>
+    </footer>
+  </main>
+
+  <!-- Loading -->
+  <section id="loading" class="screen" aria-live="polite">
+    <div class="loader-box">
+      <div class="gift" aria-hidden="true"><div class="lid"></div><div class="box"></div><div class="ribbon"></div></div>
+      <h2 id="loading-title">Unwrapping your year…</h2>
+      <ul id="loading-list" class="loading-list"></ul>
+      <p class="loading-ai" id="loading-ai"></p>
+    </div>
+  </section>
+
+  <!-- Shared intro -->
+  <section id="shared" class="screen">
+    <div class="loader-box">
+      <p class="kicker">Hack Unwrapped</p>
+      <h2 id="shared-title">Loading…</h2>
+      <p id="shared-sub" class="lede"></p>
+      <button class="btn primary" id="shared-play">Play the story <span aria-hidden="true">▶</span></button>
+      <a class="btn ghost" href="/">Make your own</a>
+    </div>
+  </section>
+
+  <!-- Story -->
+  <section id="story" class="screen story" aria-roledescription="carousel">
+    <div class="bars" id="bars"></div>
+    <button class="story-close" id="story-close" aria-label="Skip to summary">✕</button>
+    <div class="slides" id="slides"></div>
+    <div class="tap left" id="tap-left" aria-hidden="true"></div>
+    <div class="tap right" id="tap-right" aria-hidden="true"></div>
+    <p class="story-hint">Tap to go on · hold to pause</p>
+  </section>
+
+  <!-- Summary -->
+  <section id="summary" class="screen summary">
+    <header class="top">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Hack Unwrapped</a>
+      <button class="btn ghost small" id="replay">Replay ▶</button>
+    </header>
+    <div class="summary-grid">
+      <div class="share-col">
+        <canvas id="share-canvas" width="1080" height="1350" aria-label="Your shareable Hack Unwrapped card"></canvas>
+        <div class="share-actions">
+          <button class="btn primary" id="share-btn">Share</button>
+          <button class="btn" id="download-btn">Download image</button>
+          <button class="btn" id="copy-btn">Copy link</button>
+        </div>
+        <p class="hint center" id="share-note"></p>
+      </div>
+      <div class="detail-col">
+        <div class="card" id="detail-ai"></div>
+        <div class="card"><h3>Your hackathons</h3><ul class="hack-list" id="hack-list"></ul></div>
+        <div class="card"><h3>Where this came from</h3><ul class="src-list" id="src-list"></ul></div>
+        <a class="btn ghost wide" href="/">Unwrap another profile</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

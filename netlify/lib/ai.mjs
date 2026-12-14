@@ -1,0 +1,71 @@
+import Anthropic from '@anthropic-ai/sdk';
+
+const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
+
+function brief(stats, name) {
+  return {
+    name,
+    year: stats.year,
+    hackathons_joined: stats.joined,
+    hackathons_submitted_to: stats.submitted,
+    ship_rate_percent: stats.shipRate,
+    hackathons_won: stats.winsCount,
+    prizes: stats.prizes,
+    busiest_month: stats.busiestMonth,
+    active_months: stats.activeMonths,
+    top_tech: stats.topTech.map((t) => t.name),
+    hackathon_themes: stats.topThemes.map((t) => t.name),
+    teammates: stats.teammateCount,
+    solo_projects: stats.soloProjects,
+    prize_pools_entered_usd: stats.prizePoolUSD,
+    total_registrants_in_their_hackathons: stats.rivals,
+    hackathons: stats.hackathons.slice(0, 25).map((h) => `${h.title}${h.submitted ? ' (submitted)' : ' (joined, no submission)'}${h.won ? ' (won)' : ''}`),
+    projects: stats.projects.slice(0, 15).map((p) => `${p.title}: ${p.tagline || ''}`.slice(0, 160)),
+    archetype: stats.archetype.name,
+  };
+}
+
+const SYSTEM = `You write the words for "Hack Unwrapped", a playful year-in-review of someone's hackathons.
+Rules:
+- Use ONLY the facts given. Never invent hackathons, projects, prizes, numbers or teammates.
+- Be warm, witty and specific. Light teasing is welcome, cruelty is not. No profanity. Nothing about looks, identity, health or money troubles.
+- If they joined few hackathons or none, be encouraging and funny about it.
+- Keep every field short. Reply with JSON only, no markdown.`;
+
+const SHAPE = `{
+ "headline": "a 3-7 word title for their year",
+ "archetype_blurb": "1-2 sentences on why the archetype fits, citing their numbers",
+ "personality": "2 sentences describing their hacker personality from the facts",
+ "superpower": "max 6 words",
+ "kryptonite": "max 6 words",
+ "roast": "2 short sentences of affectionate roast grounded in the facts",
+ "genres": [{"name": "build genre e.g. AI agents, Web3, Health, Dev tools, Games", "share": 0-100}],
+ "project_vibes": "1 sentence on what their project names/taglines say about them (or about their lack of projects)",
+ "prophecy": "1-2 sentence playful prediction for their next year of hacking",
+ "next_challenge": "one concrete, kind goal for next year"
+}`;
+
+export async function writeStory(stats, name) {
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_BASE_URL && !process.env.NETLIFY_AI_GATEWAY_KEY) {
+    return { error: 'ai_unavailable' };
+  }
+  const client = process.env.ANTHROPIC_API_KEY
+    ? new Anthropic()
+    : new Anthropic({ apiKey: process.env.NETLIFY_AI_GATEWAY_KEY, baseURL: `${process.env.NETLIFY_AI_GATEWAY_URL}/anthropic` });
+  const user = `Facts (JSON):\n${JSON.stringify(brief(stats, name))}\n\nReturn exactly this JSON shape:\n${SHAPE}\nGenres: 2-4 entries summing to 100, inferred from project taglines, hackathon names and themes.`;
+  let lastErr;
+  for (const model of MODELS) {
+    try {
+      const msg = await client.messages.create(
+        { model, max_tokens: 900, system: SYSTEM, messages: [{ role: 'user', content: user }] },
+        { timeout: 25000, maxRetries: 0 }
+      );
+      const text = msg.content.map((c) => c.text || '').join('');
+      const json = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+      return { ...json, model };
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  return { error: 'ai_failed', detail: String(lastErr?.message || lastErr).slice(0, 200) };
+}

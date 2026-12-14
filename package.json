@@ -1,0 +1,15 @@
+{
+  "name": "hack-unwrapped",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hack Unwrapped: your year in hackathons, read from your public Devpost, Devfolio, lablab.ai and DoraHacks profiles, with an AI-written hacker personality via Netlify AI Gateway.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@netlify/blobs": "^11.1.13",
+    "cheerio": "^1.2.0"
+  }
+}
