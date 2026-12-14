@@ -52,7 +52,8 @@ export default async (req) => {
       : v && typeof v === 'object' ? (d > 9 ? '{…}' : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trim(x, d + 1)])))
       : typeof v === 'string' ? v.slice(0, 70) : v;
     const out = [];
-    for (const u of URLS[platform](encodeURIComponent(user))) {
+    const custom = url.searchParams.getAll('u').filter((x) => /^https:\/\/devfolio\.co\//.test(x));
+    for (const u of custom.length ? custom : URLS[platform](encodeURIComponent(user))) {
       try { const pp = embeddedJSON(await getText(u))[0]?.props?.pageProps; const q = url.searchParams.get('q'); out.push({ u, keys: pp?.dehydratedState?.queries?.map((x) => x.queryKey), data: q == null ? trim(pp) : trim(pp?.dehydratedState?.queries?.[Number(q)]?.state?.data, -4) }); } catch (e) { out.push({ u, error: e.message }); }
     }
     return Response.json(out);
