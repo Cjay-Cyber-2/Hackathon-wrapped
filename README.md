@@ -6,6 +6,50 @@ Live: https://hack-unwrapped.netlify.app
 
 Built for **Netlify Unwrapped**, Track 2, theme: **Year in review**.
 
+## How to use it (simple steps)
+
+### If you use Devfolio (easiest)
+
+1. Open https://hack-unwrapped.netlify.app
+2. In the **Devfolio** box, type only your username. Example: `dhananjaypai08`. You can also paste your profile link, like `devfolio.co/@dhananjaypai08`.
+3. Pick the year (2026 or 2025).
+4. Tap **Unwrap my year**.
+5. Wait a few seconds. Your story starts by itself. Tap the screen to go to the next slide, hold to pause, and tap 🔊 for music.
+6. At the end, tap **Download image** or **Copy link** to share it.
+
+No sign-up, no password. Your Devfolio profile just has to be public.
+
+### If you use Devpost (one extra step, best on a computer)
+
+Devpost blocks servers from reading profiles, so your own browser does the reading.
+
+**On a computer:**
+
+1. Open https://hack-unwrapped.netlify.app
+2. Find the button **🎁 Unwrap my Devpost**. Drag it up onto your bookmarks bar. (No bookmarks bar? Press Ctrl+Shift+B on Windows, or Cmd+Shift+B on a Mac, to show it.)
+3. Open your own Devpost profile, for example `devpost.com/yourname`.
+4. Click the **🎁 Unwrap my Devpost** bookmark you just added.
+5. A new tab opens with your year. If nothing happens, allow pop-ups for devpost.com and click the bookmark again.
+
+**On a phone:**
+
+1. On https://hack-unwrapped.netlify.app, press and hold **🎁 Unwrap my Devpost** and choose **Copy link**.
+2. Bookmark any page, then edit that bookmark: paste the copied link as its address and name it **Unwrap my Devpost**.
+3. Open your Devpost profile, `devpost.com/yourname`.
+4. Tap the address bar, type **Unwrap my Devpost**, and tap the bookmark when it shows in the list. (On iPhone Safari, open your bookmarks and tap it there.)
+
+Phones make this fiddly, so a computer is the smooth way.
+
+### Use both
+
+Fill in Devfolio and use the Devpost bookmark: the app puts both together and counts a hackathon only once if it's on both sites.
+
+### Something went wrong?
+
+- **"Profile not found"**: check the spelling of your username and that your profile is public.
+- **0 hackathons**: try the other year, or check that your projects are public on your profile.
+- **lablab.ai or DoraHacks**: these can't be read yet, so the app tells you instead of guessing.
+
 ## Real data, not a form
 
 You never type your stats. Every number comes from public profile pages, and if a platform can't be read, the app says so instead of guessing.
