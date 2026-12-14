@@ -149,7 +149,8 @@ export async function fetchDevfolio(username) {
     if (d.sideProject) continue;
     const h = d.hackathon;
     const key = h?.slug ? `devfolio:${h.slug}` : null;
-    const prizes = (d.prizes || []).map((p) => { const n = cleanText(p?.name || p?.title || ''); return n && p?.amount ? `${n} ($${Number(p.amount).toLocaleString('en-US')})` : n; }).filter(Boolean);
+    // Prize amounts carry no currency on Devfolio, so only the prize names are shown.
+    const prizes = (d.prizes || []).map((p) => cleanText(p?.name || p?.title || '')).filter(Boolean);
     const won = (d.prizes || []).length > 0;
     const date = toISO(d.createdAt) || null;
     if (key) {
