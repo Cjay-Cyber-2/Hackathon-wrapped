@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { getText, cleanText, SourceError, pool, toISO } from './util.mjs';
+import { getText, getJSON, cleanText, SourceError, pool, toISO } from './util.mjs';
 import { embeddedJSON, extractProjects, extractHackathons } from './embedded.mjs';
 
 const handle = (s) => String(s || '').trim().replace(/^@/, '');
@@ -103,23 +103,53 @@ export async function fetchDevfolio(username) {
   const stats = dfQuery(qs, 'userDevfolioStats') || {};
   const me = String(user.username || username).toLowerCase();
   const name = cleanText([user.first_name, user.last_name].filter(Boolean).join(' ')) || username;
-  const slugs = [...new Set((user.public_profile_projects || []).map((x) => x?.project?.slug).filter(Boolean))].slice(0, 12);
-
-  const details = await pool(slugs, 4, async (slug) => {
+  // Every public project, newest first: the same list the profile's Projects tab shows to anyone.
+  const listed = [];
+  for (let page = 1; page <= 5; page++) {
+    let res;
     try {
-      const d = dfQuery(dfQueries(await getText(`https://devfolio.co/projects/${encodeURIComponent(slug)}`)), 'publishedProject');
-      return d ? { slug, ...d } : null;
+      res = await getJSON(`https://api.devfolio.co/api/users/${encodeURIComponent(user.username || username)}/publicProjects?page=${page}&limit=20`);
     } catch {
-      return null;
+      break;
     }
+    for (const r of res?.result || []) if (r?.project?.slug) listed.push(r);
+    if (!res?.pages || page >= res.pages) break;
+  }
+  // Fall back to the pinned "Top projects" if the list could not be read.
+  const slugs = listed.length
+    ? listed.map((r) => r.project.slug)
+    : [...new Set((user.public_profile_projects || []).map((x) => x?.project?.slug).filter(Boolean))];
+  const fromList = new Map(listed.map((r) => [r.project.slug, r]));
+
+  // Project pages add the tech used and the teammates. Read the newest ones.
+  const details = await pool(slugs.slice(0, 24), 4, async (slug) => {
+    const row = fromList.get(slug);
+    let page = null;
+    try {
+      page = dfQuery(dfQueries(await getText(`https://devfolio.co/projects/${encodeURIComponent(slug)}`)), 'publishedProject');
+    } catch {}
+    if (!page && !row) return null;
+    const p = row?.project || {};
+    return {
+      slug,
+      name: page?.name || p.name,
+      tagline: page?.tagline || p.tagline,
+      createdAt: row?.created_at || page?.createdAt,
+      hackathon: p.hackathon || page?.hackathon,
+      prizes: (p.prizes_won?.length ? p.prizes_won : page?.prizes) || [],
+      hashtags: page?.hashtags || [],
+      builders: page?.builders || [],
+      sideProject: row ? !row.is_hackathon_project : false,
+    };
   });
 
   const hackMap = new Map();
   const projects = [];
   for (const d of details.filter(Boolean)) {
+    if (d.sideProject) continue;
     const h = d.hackathon;
     const key = h?.slug ? `devfolio:${h.slug}` : null;
-    const prizes = (d.prizes || []).map((p) => cleanText(p?.name || p?.title || '')).filter(Boolean);
+    const prizes = (d.prizes || []).map((p) => { const n = cleanText(p?.name || p?.title || ''); return n && p?.amount ? `${n} ($${Number(p.amount).toLocaleString('en-US')})` : n; }).filter(Boolean);
     const won = (d.prizes || []).length > 0;
     const date = toISO(d.createdAt) || null;
     if (key) {
@@ -173,8 +203,8 @@ export async function fetchDevfolio(username) {
     skills: (user.skills || []).map((x) => x?.skill?.name).filter(Boolean),
     hackathons: [...hackMap.values()],
     projects,
-    // Devfolio only shows the projects a person picks for their profile, so the year can be incomplete.
-    partial: true,
+    // Hackathons joined without a project are not public on Devfolio, so only built projects are counted.
+    partial: !listed.length || slugs.length > 24,
   };
 }
 

@@ -42,7 +42,7 @@ export async function readSource(platform, username, { pages } = {}) {
     }
   }
   const cache = store('profile-cache');
-  const key = `v2/${platform}/${username.toLowerCase()}`; // bump when a reader changes
+  const key = `v3/${platform}/${username.toLowerCase()}`; // bump when a reader changes
   if (cache) {
     try {
       const hit = await cache.get(key, { type: 'json' });
