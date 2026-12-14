@@ -18,8 +18,8 @@ function hostOf(url) {
   }
 }
 
-async function readProfile(username) {
-  const html = await getText(`https://devpost.com/${encodeURIComponent(username)}`);
+async function readProfile(username, get) {
+  const html = await get(`https://devpost.com/${encodeURIComponent(username)}`);
   const $ = cheerio.load(html);
   const h1 = cleanText($('h1').first().text());
   const nameMatch = h1.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
@@ -58,13 +58,13 @@ function readProjectTiles($) {
   return out;
 }
 
-async function readAllProjects(username, first$) {
+async function readAllProjects(username, first$, get) {
   const seen = new Map();
   for (const p of readProjectTiles(first$)) seen.set(p.url, p);
   for (let page = 2; page <= 6 && seen.size >= (page - 1) * 24 - 4; page++) {
     let html;
     try {
-      html = await getText(`https://devpost.com/${encodeURIComponent(username)}?page=${page}`);
+      html = await get(`https://devpost.com/${encodeURIComponent(username)}?page=${page}`);
     } catch {
       break;
     }
@@ -99,12 +99,12 @@ function readChallengeTiles($) {
   return out;
 }
 
-async function readAllChallenges(username) {
+async function readAllChallenges(username, get) {
   const seen = new Map();
   for (let page = 1; page <= 6; page++) {
     let html;
     try {
-      html = await getText(`https://devpost.com/${encodeURIComponent(username)}/challenges${page > 1 ? `?page=${page}` : ''}`);
+      html = await get(`https://devpost.com/${encodeURIComponent(username)}/challenges${page > 1 ? `?page=${page}` : ''}`);
     } catch (e) {
       if (page === 1) throw e;
       break;
@@ -134,8 +134,8 @@ async function lookupHackathon(title, host) {
   return null;
 }
 
-async function readProjectPage(url) {
-  const html = await getText(url, { timeout: 9000 });
+async function readProjectPage(url, get) {
+  const html = await get(url, { timeout: 9000 });
   const $ = cheerio.load(html);
   const tech = [];
   $('#built-with .cp-tag, #built-with li').each((_, el) => tech.push(cleanText($(el).text()).toLowerCase()));
@@ -160,15 +160,36 @@ async function readProjectPage(url) {
   return { tech: [...new Set(tech.filter(Boolean))], submissions, firstTime: times.sort()[0] || null };
 }
 
-export async function fetchDevpost(username) {
-  const profile = await readProfile(username);
+// Pages a visitor's own browser read on devpost.com and handed to us (Devpost turns servers away).
+// Keys are normalised so "https://devpost.com/x?page=2" and "/x?page=2" match.
+export function pageGetter(pages) {
+  const norm = (u) => {
+    try {
+      const x = new URL(u, 'https://devpost.com');
+      return (x.host + x.pathname.replace(/\/$/, '') + x.search).toLowerCase();
+    } catch {
+      return '';
+    }
+  };
+  const map = new Map();
+  for (const [u, html] of Object.entries(pages || {})) if (typeof html === 'string') map.set(norm(u), html);
+  return async (u) => {
+    const html = map.get(norm(u));
+    if (html == null) throw new SourceError('not_found', 'Page not supplied');
+    return html;
+  };
+}
+
+export async function fetchDevpost(username, { pages } = {}) {
+  const get = pages ? pageGetter(pages) : getText;
+  const profile = await readProfile(username, get);
   const [tiles, challenges] = await Promise.all([
-    readAllProjects(username, profile.$first),
-    readAllChallenges(username).catch(() => []),
+    readAllProjects(username, profile.$first, get),
+    readAllChallenges(username, get).catch(() => []),
   ]);
 
   // Project pages: tech + which hackathon + prizes.
-  const details = await pool(tiles.slice(0, 40), 6, (p) => readProjectPage(p.url));
+  const details = await pool(tiles.slice(0, 40), 6, (p) => readProjectPage(p.url, get).catch(() => null));
 
   // Hackathons: from the challenges tab, plus any hackathon a project was submitted to.
   const hackMap = new Map(challenges.map((c) => [c.host, { ...c }]));
@@ -198,6 +219,7 @@ export async function fetchDevpost(username) {
 
   const projects = tiles.map((t, i) => {
     const d = details[i] || { tech: [], submissions: [] };
+    d.submissions ||= [];
     const sub = d.submissions[0];
     const hk = sub ? hackMap.get(sub.host) : null;
     const prizes = d.submissions.flatMap((s) => s.prizes);

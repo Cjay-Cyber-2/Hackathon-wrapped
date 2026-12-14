@@ -34,21 +34,19 @@
     </section>
 
     <form id="form" class="card form" autocomplete="off" novalidate>
-      <div class="field">
-        <label for="devpost"><span class="dot dp"></span>Devpost</label>
-        <input id="devpost" name="devpost" placeholder="username or devpost.com/you" inputmode="url" />
+      <div class="dp-box">
+        <p class="dp-head"><span class="dot dp"></span><strong>Devpost</strong> <span class="muted">one extra step</span></p>
+        <p class="hint">Devpost turns away servers, so your own browser reads your profile for us.</p>
+        <ol class="dp-steps">
+          <li>Drag this button to your bookmarks bar: <a class="btn small bm" id="dp-bookmark" href="#" title="Drag me to your bookmarks bar">🎁 Unwrap my Devpost</a></li>
+          <li>Open your Devpost profile, like devpost.com/yourname, and click that bookmark.</li>
+          <li>Your year opens here, with anything you add below mixed in.</li>
+        </ol>
+        <p class="hint" id="dp-mobile">On a phone? Bookmark this page's button the same way, or use a computer for the smoothest run.</p>
       </div>
       <div class="field">
         <label for="devfolio"><span class="dot df"></span>Devfolio</label>
         <input id="devfolio" name="devfolio" placeholder="username or devfolio.co/@you" inputmode="url" />
-      </div>
-      <div class="field">
-        <label for="lablab"><span class="dot ll"></span>lablab.ai</label>
-        <input id="lablab" name="lablab" placeholder="username or lablab.ai/u/@you" inputmode="url" />
-      </div>
-      <div class="field">
-        <label for="dorahacks"><span class="dot dh"></span>DoraHacks <em>beta</em></label>
-        <input id="dorahacks" name="dorahacks" placeholder="username or dorahacks.io/hacker/you" inputmode="url" />
       </div>
       <p class="hint"><strong>MLH?</strong> MLH has no public hacker profiles, so we check MLH's public event list and tag the MLH events you entered through the platforms above.</p>
       <div class="row">
@@ -73,7 +71,7 @@
     </section>
 
     <footer class="foot">
-      <p>We read public profile pages only. Your wrap is saved so its share link works; nothing else about you is stored. Not affiliated with Devpost, Devfolio, lablab.ai, DoraHacks or MLH.</p>
+      <p>We read public profile pages only. Your wrap is saved so its share link works; nothing else about you is stored. lablab.ai closed its old profiles and DoraHacks turns away automated readers, so neither can be read yet. Not affiliated with Devpost, Devfolio or MLH.</p>
       <p>Built for Netlify Unwrapped · Netlify AI Gateway + Netlify Blobs</p>
     </footer>
   </main>

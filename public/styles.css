@@ -209,3 +209,10 @@ input::placeholder { color: #6d688a; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* Devpost reader box */
+.dp-box { grid-column: 1 / -1; border: 1px dashed var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; }
+.dp-head { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.dp-head .muted { color: var(--muted); font-size: 12px; }
+.dp-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.bm { cursor: grab; margin-left: 4px; white-space: nowrap; }

@@ -26,6 +26,14 @@ export default async (req) => {
       if (h) handles[k] = h;
     }
   }
+  // Devpost pages read in the visitor's own browser by the Devpost reader bookmark.
+  let devpostPages = null;
+  if (body.devpostPages && typeof body.devpostPages === 'object') {
+    const entries = Object.entries(body.devpostPages).filter(([u, h]) => typeof h === 'string' && /^https:\/\/([a-z0-9-]+\.)?devpost\.com\//i.test(u)).slice(0, 60);
+    if (entries.length) devpostPages = Object.fromEntries(entries);
+    const h = PLATFORMS.devpost.parse(body.devpostUser || '');
+    if (devpostPages && h) handles.devpost = h;
+  }
   const chosen = Object.entries(handles).filter(([, v]) => v);
   if (!chosen.length) return Response.json({ error: 'Add at least one profile.' }, { status: 400 });
 
@@ -38,7 +46,7 @@ export default async (req) => {
         const mlhP = mlhEventNames(year).catch(() => new Set());
         const sources = await Promise.all(
           chosen.map(async ([k, v]) => {
-            const s = await readSource(k, v);
+            const s = await readSource(k, v, k === 'devpost' && devpostPages ? { pages: devpostPages } : {});
             send({
               type: 'source',
               platform: k,

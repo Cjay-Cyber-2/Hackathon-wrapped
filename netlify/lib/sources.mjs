@@ -31,8 +31,16 @@ function store(name) {
 
 const CACHE_MS = 3 * 60 * 60 * 1000;
 
-export async function readSource(platform, username) {
+export async function readSource(platform, username, { pages } = {}) {
   const p = PLATFORMS[platform];
+  if (pages) {
+    // Pages the visitor's own browser read for us; never cached, never mixed with other visitors.
+    try {
+      return { status: 'ok', via: 'browser', ...(await p.fetch(username, { pages })) };
+    } catch (e) {
+      return { platform, username, status: e.code || 'error', message: e.message || 'Could not read those pages', hackathons: [], projects: [] };
+    }
+  }
   const cache = store('profile-cache');
   const key = `${platform}/${username.toLowerCase()}`;
   if (cache) {

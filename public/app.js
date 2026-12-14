@@ -6,6 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (n) => Number(n || 0).toLocaleString('en-US');
 const money = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${fmt(n)}`);
 const PLATFORM_LABEL = { devpost: 'Devpost', devfolio: 'Devfolio', lablab: 'lablab.ai', dorahacks: 'DoraHacks' };
+const FORM_FIELDS = ['devfolio'];
 
 // Public profiles used for the "watch someone else's year" chips.
 const EXAMPLES = [];
@@ -32,6 +33,7 @@ $$('.seg-btn').forEach((b) =>
       x.setAttribute('aria-checked', x === b);
     });
     state.year = Number(b.dataset.year);
+    localStorage.setItem('hu-pending', JSON.stringify({ devfolio: $('#devfolio').value.trim(), year: state.year }));
   })
 );
 
@@ -41,7 +43,12 @@ $$('#form input').forEach((inp) =>
     const text = (e.clipboardData || window.clipboardData).getData('text');
     const map = { devpost: /devpost\.com/i, devfolio: /devfolio\.co/i, lablab: /lablab\.ai/i, dorahacks: /dorahacks\.io/i };
     for (const [k, re] of Object.entries(map)) {
-      if (re.test(text) && k !== inp.id) {
+      if (k === 'devpost' && re.test(text)) {
+        e.preventDefault();
+        toast('Devpost uses the bookmark above, since Devpost turns servers away');
+        return;
+      }
+      if (re.test(text) && k !== inp.id && $('#' + k)) {
         e.preventDefault();
         $('#' + k).value = text.trim();
         $('#' + k).focus();
@@ -56,12 +63,12 @@ $('#form').addEventListener('submit', (e) => {
   soundtrack.init();
   e.preventDefault();
   const body = { year: state.year };
-  for (const k of Object.keys(PLATFORM_LABEL)) {
+  for (const k of FORM_FIELDS) {
     const v = $('#' + k).value.trim();
     if (v) body[k] = v;
   }
   if (Object.keys(body).length === 1) {
-    $('#form-error').textContent = 'Add at least one profile, Devpost is the most common.';
+    $('#form-error').textContent = 'Add your Devfolio, or use the Devpost bookmark above.';
     return;
   }
   $('#form-error').textContent = '';
@@ -152,6 +159,131 @@ async function run(body) {
   state.wrap = wrap;
   if (wrap.id) history.pushState({}, '', `/w/${wrap.id}`);
   playStory();
+}
+
+/* ---------------- Devpost reader (runs on devpost.com, in the visitor's own browser) ---------------- */
+// Devpost turns servers away, so this bookmark reads the visitor's own public profile pages
+// in their browser and hands them to Hack Unwrapped. It reads nothing but devpost.com pages.
+function devpostReader(APP) {
+  const say = (msg, done) => {
+    let el = document.getElementById('hu-reader');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'hu-reader';
+      el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:20px;transform:translateX(-50%);background:#0b0a12;color:#fff;font:600 15px/1.4 system-ui,sans-serif;padding:14px 18px;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.4);max-width:90vw;border:1px solid #7cf5d6';
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    if (done) setTimeout(() => el.remove(), 6000);
+  };
+  if (!/(^|\.)devpost\.com$/.test(location.hostname)) return alert('Open your Devpost profile first (devpost.com/yourname), then click this bookmark again.');
+  const m = location.pathname.match(/^\/([A-Za-z0-9_.-]+)/);
+  const reserved = /^(software|hackathons|api|settings|users|portfolio|search|challenges|about|help|login|signup|teams)$/i;
+  if (location.hostname !== 'devpost.com' || !m || reserved.test(m[1])) return alert('Open your own Devpost profile page (devpost.com/yourname), then click this bookmark again.');
+  const user = m[1];
+  const win = window.open(APP + '/?devpost=reading', 'hack-unwrapped');
+  if (!win) return alert('Your browser blocked the new tab. Allow pop-ups for devpost.com and click the bookmark again.');
+  const strip = (h) => h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<svg[\s\S]*?<\/svg>/gi, '').replace(/<noscript[\s\S]*?<\/noscript>/gi, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\s{2,}/g, ' ');
+  const pages = {};
+  const get = async (u) => {
+    const r = await fetch(u, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(String(r.status));
+    const html = strip(await r.text());
+    pages[u] = html;
+    return new DOMParser().parseFromString(html, 'text/html');
+  };
+  const projectLinks = (doc) => [...doc.querySelectorAll('a[href*="devpost.com/software/"]')].map((a) => a.href.split('?')[0]).filter((h) => !/\/software\/(built-with|search)/.test(h));
+  const hackLinks = (doc) => [...doc.querySelectorAll('a[href*=".devpost.com"]')].map((a) => a.hostname).filter((h) => !/^(help|info|secure)\./.test(h));
+  (async () => {
+    try {
+      const base = location.origin + '/' + user;
+      say('Hack Unwrapped: reading your Devpost profile…');
+      const projects = new Set(projectLinks(await get(base)));
+      for (let p = 2; p <= 6; p++) {
+        const before = projects.size;
+        projectLinks(await get(base + '?page=' + p)).forEach((x) => projects.add(x));
+        if (projects.size === before) break;
+      }
+      say('Hack Unwrapped: reading your hackathons…');
+      const hacks = new Set();
+      for (let p = 1; p <= 6; p++) {
+        const before = hacks.size;
+        hackLinks(await get(base + '/challenges' + (p > 1 ? '?page=' + p : ''))).forEach((x) => hacks.add(x));
+        if (hacks.size === before || hacks.size < p * 20) break;
+      }
+      const list = [...projects].slice(0, 30);
+      let n = 0;
+      for (let i = 0; i < list.length; i += 4) {
+        await Promise.all(list.slice(i, i + 4).map((u) => get(u).catch(() => null).then(() => say(`Hack Unwrapped: reading your projects… ${++n}/${list.length}`))));
+      }
+      say('Hack Unwrapped: sending your pages to your wrap…');
+      const send = () => win.postMessage({ type: 'hu-devpost', user, pages }, APP);
+      let tries = 0;
+      const onMsg = (e) => {
+        if (e.origin !== APP || e.source !== win) return;
+        if (e.data === 'hu-ready') send();
+        if (e.data === 'hu-got') {
+          clearInterval(t);
+          removeEventListener('message', onMsg);
+          say('Done. Your year is unwrapping in the other tab.', true);
+        }
+      };
+      addEventListener('message', onMsg);
+      const t = setInterval(() => {
+        send();
+        if (++tries > 60) {
+          clearInterval(t);
+          say('The Hack Unwrapped tab did not answer. Keep it open and click the bookmark again.', true);
+        }
+      }, 1000);
+    } catch (err) {
+      say('Hack Unwrapped could not read this profile (' + err.message + '). Is it public?', true);
+    }
+  })();
+}
+
+function setupDevpostBookmark() {
+  const a = $('#dp-bookmark');
+  if (!a) return;
+  a.href = 'javascript:' + encodeURIComponent(`(${devpostReader.toString()})(${JSON.stringify(location.origin)})`);
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    toast('Drag this to your bookmarks bar, then click it on your Devpost profile');
+  });
+  // Keep what they typed here so it mixes in when Devpost pages arrive.
+  $('#devfolio').addEventListener('input', () => localStorage.setItem('hu-pending', JSON.stringify({ devfolio: $('#devfolio').value.trim(), year: state.year })));
+}
+
+// This tab was opened by the Devpost bookmark: ask the Devpost tab for its pages.
+function awaitDevpostPages() {
+  if (new URLSearchParams(location.search).get('devpost') !== 'reading') return false;
+  history.replaceState({}, '', '/');
+  show('loading');
+  $('#loading-title').textContent = 'Getting your Devpost pages…';
+  $('#loading-list').innerHTML = '<li><span class="spin"></span><span>Waiting for the <strong>Devpost</strong> tab</span><span class="st">reading…</span></li>';
+  $('#loading-ai').textContent = 'Keep both tabs open for a moment.';
+  let got = false;
+  const ping = setInterval(() => window.opener && window.opener.postMessage('hu-ready', 'https://devpost.com'), 700);
+  setTimeout(() => {
+    if (got) return;
+    clearInterval(ping);
+    show('landing');
+    $('#form-error').textContent = 'The Devpost tab did not send anything. Open your Devpost profile and click the bookmark again.';
+  }, 90000);
+  addEventListener('message', (e) => {
+    if (got || e.origin !== 'https://devpost.com' || e.source !== window.opener) return;
+    const d = e.data;
+    if (!d || d.type !== 'hu-devpost' || typeof d.user !== 'string' || !d.pages || typeof d.pages !== 'object') return;
+    got = true;
+    clearInterval(ping);
+    e.source.postMessage('hu-got', 'https://devpost.com');
+    let pending = {};
+    try { pending = JSON.parse(localStorage.getItem('hu-pending') || '{}'); } catch {}
+    const body = { year: [2025, 2026].includes(pending.year) ? pending.year : state.year, devpostUser: d.user, devpostPages: d.pages };
+    if (pending.devfolio) body.devfolio = pending.devfolio;
+    run(body);
+  });
+  return true;
 }
 
 /* ---------------- Shared links ---------------- */
@@ -650,6 +782,8 @@ $('#replay').addEventListener('click', () => (soundtrack.init(), playStory()));
 /* ---------------- Boot ---------------- */
 function boot() {
   renderExamples();
+  setupDevpostBookmark();
+  if (awaitDevpostPages()) return;
   const m = location.pathname.match(/^\/w\/([a-z0-9]{6,12})/);
   if (m) openShared(m[1]);
   else show('landing');
